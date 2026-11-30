@@ -28,14 +28,14 @@ def test_time_of_action():
     mitti = MittiPlugin()
     mitti.set_verbosity(5)
     entry = DocumentToSpacyPlugin()
-    spacy_doc = entry.spacy_doc("Monday, Ram eats an apple at 12 PM")
+    spacy_doc = entry.spacy_doc("Monday, Ram eats an apple at 12 PM. Sunday, Amit eats an orange around morning")
     mitti.truncate()
     mitti.index(spacy_doc)
 
-    time = mitti.when_action(spacy_doc[3], spacy_doc[2])
+    time = mitti.when_action(entry.get_token_by_text(spacy_doc,"eats", 1), entry.get_token_by_text(spacy_doc, "Ram", 1))
     print("Time is " , time)
     assert time == "Monday at 12 PM", time
         
-    # time = mitti.when_action(spacy_doc[11], spacy_doc[10])
-    # print("Time is " , time)
-    # assert time == "Sunday", time
+    time = mitti.when_action(entry.get_token_by_text(spacy_doc,"eats", 2), entry.get_token_by_text(spacy_doc, "Amit", 1))
+    print("Time is " , time)
+    assert time == "Sunday around morning", time

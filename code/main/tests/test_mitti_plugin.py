@@ -2,7 +2,7 @@ import pytest
 
 from plugins.entry.DocumentToSpacyPlugin import DocumentToSpacyPlugin
 from plugins.mitti.MittiPlugin import MittiPlugin
-
+from plugins.summary.SimpleSummary import SummaryPlugin
 
 def test_who_run_action():
 
@@ -39,3 +39,13 @@ def test_time_of_action():
     time = mitti.when_action(entry.get_token_by_text(spacy_doc,"eats", 2), entry.get_token_by_text(spacy_doc, "Amit", 1))
     print("Time is " , time)
     assert time == "Sunday around morning", time
+
+
+def test_simple_summary():
+    summary_plugin = SummaryPlugin()
+    entry = DocumentToSpacyPlugin()
+    doc = entry.spacy_doc("Ram eats an apple. Amit eats an orange")
+    summary = summary_plugin.simple_summary(doc)
+    assert "Ram" in summary
+    assert "Amit" in summary
+    assert "eats" in summary

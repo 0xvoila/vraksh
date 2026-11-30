@@ -92,15 +92,6 @@ class MittiPlugin:
                 return doer['spacy_token_id']
 
         return None
-
-        # templates_dir = Path(__file__).resolve().parent / "templates"
-        # env = Environment(
-        #     loader=FileSystemLoader(templates_dir),
-        #     undefined=StrictUndefined,
-        # )
-        # template = env.get_template("who_action/Simple.text")
-        # return template.render(action=action)
-    
     
     def whom_doer_action(self, action, doer):
         logging.info(json.dumps({"event": "Searching", "search" : "receiver" , "action_spacy_token_id": action.i, "action_text": action.text, "doer_spacy_token_id": doer.i, "doer_text" : doer.text})) if self.verbose_level > 0 else None
@@ -128,3 +119,13 @@ class MittiPlugin:
             return time
 
         return None
+
+
+    def get_all_actions(self):
+        matches = db.all()
+        actions = []
+        for match in matches:
+            if 'action' in match and match['action']:
+                actions.append(match['action'])
+        return actions
+        

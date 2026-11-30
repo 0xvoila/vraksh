@@ -6,6 +6,7 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from plugins.mitti.parsers.ActionParser import ActionParser
 from plugins.mitti.parsers.ActionDoerParser import ActionDoerParser
 from plugins.mitti.parsers.ActionReceiverParser import ActionReceiverParser
+from plugins.mitti.parsers.ActionTemporalParser import ActionTemporalParser
 from plugins.mitti.beans.Action import Action
 from spacy import displacy
 
@@ -24,6 +25,10 @@ class MittiPlugin:
         self.debug = debug
         self.verbose_level = level 
 
+    def truncate(self):
+        db.truncate()
+        print("Database truncated.") if self.debug and self.verbose_level > 0 else None
+
     def index(self, spacy_doc):
     
         self.display(spacy_doc) if self.debug and self.verbose_level > 4 else None
@@ -34,19 +39,22 @@ class MittiPlugin:
             for action in action_list:
                 doer = ActionDoerParser().get_action_doer(action)
                 receiver = ActionReceiverParser().get_action_receiver(action)
+                time = ActionTemporalParser().get_action_time(action)
                 
 
                 if self.debug and self.verbose_level > 3:
                     print("Action:", action.to_dict())
                     print("Doers:", doer.to_dict() if doer else None)
                     print("Receivers:", receiver.to_dict() if receiver else None)
+                    print("Time:", time.to_dict() if time else None)
 
 
                 db.insert({
                     'sentence_index': i,
                     'action': action.to_dict() if action else None,
                     'doer': doer.to_dict() if doer else None,
-                    'receiver': receiver.to_dict() if receiver else None
+                    'receiver': receiver.to_dict() if receiver else None,
+                    'time': time.to_dict() if time else None
                 })
 
     
@@ -89,8 +97,18 @@ class MittiPlugin:
 
         return None
 
-    def when_action(self, action):
-        pass
+    def when_action(self, action, doer):
+        print("Searching for time of action with spacy_token_id:", action.i, " and text:", action.text, " for doer with spacy_token_id:", doer.i , " and text:", doer.text) if self.debug and self.verbose_level > 0 else None
+        
+        matches = db.search((where('doer').spacy_token_id == doer.i) & (where('action').spacy_token_id == action.i))
+        
+        print("Matches found:", matches) if self.debug and self.verbose_level > 2 else None
+
+        for match in matches:
+            time = match['time']["action_time"]
+            return time
+
+        return None
 
     
 

@@ -13,6 +13,7 @@ class Action:
 
     def set_spacy_token(self, spacy_token):
         self.action_spacy_token = spacy_token
+        self.spacy_token_id = spacy_token.i
         self.action_lemma = spacy_token.lemma_
         self.action_text = spacy_token.text
         self.is_main = spacy_token.dep_.casefold() == "ROOT".casefold()
@@ -54,6 +55,7 @@ class Action:
         self.is_present = data.get("is_present", False)
         self.is_past = data.get("is_past", False)
         self.is_future = data.get("is_future", False)
+        self.spacy_token_id = data.get("spacy_token_id")
         return self
     
     def to_dict(self):
@@ -64,5 +66,6 @@ class Action:
             "is_aux": self.is_aux,
             "is_present": self.is_present,
             "is_past": self.is_past,
-            "is_future": self.is_future
+            "is_future": self.is_future,
+            "spacy_token_id": self.spacy_token_id
         }

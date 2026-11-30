@@ -4,6 +4,7 @@ class ActionReceiver:
 
     def __init__(self):
         self.action_receiver_spacy_token = None
+        self.spacy_token_id = None
         self.receiver_text = None
         self.is_person = False
         self.is_gpe = False
@@ -18,6 +19,7 @@ class ActionReceiver:
 
     def set_spacy_token(self, spacy_token):
         self.action_receiver_spacy_token = spacy_token
+        self.spacy_token_id = spacy_token.i
         self.receiver_text = spacy_token.text
         self.is_person = spacy_token.ent_type_ == "PERSON"
         self.is_gpe = spacy_token.ent_type_ == "GPE"
@@ -43,6 +45,7 @@ class ActionReceiver:
         self.is_work_of_art = data.get("is_work_of_art", False)
         self.is_law = data.get("is_law", False)
         self.is_language = data.get("is_language", False)
+        self.spacy_token_id = data.get("spacy_token_id")
         return self
 
         
@@ -58,6 +61,7 @@ class ActionReceiver:
             "is_event": self.is_event,
             "is_work_of_art": self.is_work_of_art,
             "is_law": self.is_law,
-            "is_language": self.is_language
+            "is_language": self.is_language,
+            "spacy_token_id": self.spacy_token_id
         }
     

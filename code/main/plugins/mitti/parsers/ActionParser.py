@@ -1,9 +1,13 @@
 import logging
 import json
 from plugins.mitti.beans.Action import Action
+from pathlib import Path
+
+SCRIPT_DIR = Path(__file__).resolve().parents[2]
+LOG_FILE = SCRIPT_DIR / "app.log"
 
 logging.basicConfig(
-    filename="app.log",
+    filename=LOG_FILE,
     level=logging.INFO,
     force=True,
     format="%(message)s",

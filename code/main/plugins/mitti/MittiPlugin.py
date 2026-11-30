@@ -16,8 +16,11 @@ from tinydb import TinyDB, where
 db = TinyDB('mitti_plugin_db.json')
 db.truncate()
 
+SCRIPT_DIR = Path(__file__).resolve().parent
+LOG_FILE = SCRIPT_DIR / "app.log"
+
 logging.basicConfig(
-    filename="app.log",
+    filename=LOG_FILE,
     level=logging.INFO,
     force=True,
     format="%(message)s",

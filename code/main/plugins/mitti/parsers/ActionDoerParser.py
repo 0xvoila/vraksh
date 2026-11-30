@@ -1,9 +1,24 @@
 from plugins.mitti.beans.ActionDoer import ActionDoer
 from plugins.mitti.beans.Action import Action
 
+import logging, json
+
+logging.basicConfig(
+    filename="app.log",
+    level=logging.INFO,
+    force=True,
+    format="%(message)s",
+    encoding="utf-8",
+)
+
 # VR-4323
 class ActionDoerParser():
 
+
+    def set_verbosity(self, level = 0):
+        self.verbose_level = level 
+        import logging, json
+        logging.info(json.dumps({"event": f"Verbosity set to level {self.verbose_level}"})) if self.verbose_level > 0 else None
 
     def get_action_doer(self, token_verb: Action):
 
@@ -11,9 +26,11 @@ class ActionDoerParser():
 
             if token.dep_.casefold() == "nsubj".casefold():
                 action_doer = ActionDoer()
+                logging.info(json.dumps({"event": f"Extract", "token": f"{token.text}", "type" : "action_doer"})) if self.verbose_level > 0 else None
                 action_doer.set_spacy_token(token)
                 return action_doer
 
+        logging.warning(json.dumps({"event": f"Extract", "type" : "action_doer", "_message": "No action doer found"})) if self.verbose_level > 0 else None
         return None
 
     def get_action_doer_by_text(self, token_verb: Action, token_text: str):
@@ -22,9 +39,11 @@ class ActionDoerParser():
 
             if token.dep_.casefold() == "nsubj".casefold() and token.text.casefold() == token_text.casefold():
                 action_doer = ActionDoer()
+                logging.info(json.dumps({"event": f"Extract", "token": f"{token.text}", "type" : "action_doer_by_text"})) if self.verbose_level > 0 else None
                 action_doer.set_spacy_token(token)
                 return action_doer
 
+        logging.warning(json.dumps({"event": f"Extract", "type" : "action_doer_by_text", "_message": "No action doer found by text"})) if self.verbose_level > 0 else None
         return None
 
 

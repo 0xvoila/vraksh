@@ -9,44 +9,61 @@ from plugins.mitti.parsers.ActionReceiverParser import ActionReceiverParser
 from plugins.mitti.parsers.ActionTemporalParser import ActionTemporalParser
 from plugins.mitti.beans.Action import Action
 from spacy import displacy
+import logging
+import json 
 
 from tinydb import TinyDB, where
 db = TinyDB('mitti_plugin_db.json')
 db.truncate()
 
+logging.basicConfig(
+    filename="app.log",
+    level=logging.INFO,
+    force=True,
+    format="%(message)s",
+    encoding="utf-8",
+)
+
 class MittiPlugin:
 
     # Initialize the Mitti entity parser with a document
     def __init__(self):
-        self.debug = False
+        self.verbose_level = 0
         self.type = "processor"
 
-    def set_debug(self, debug, level = 1):
-        self.debug = debug
+    def set_verbosity(self, level = 0):
         self.verbose_level = level 
+        logging.info(json.dumps({"event": f"Verbosity set to level {self.verbose_level}"})) if self.verbose_level > 0 else None
 
     def truncate(self):
         db.truncate()
-        print("Database truncated.") if self.debug and self.verbose_level > 0 else None
+        logging.info(json.dumps({"event": "Database truncated."})) if self.verbose_level > 0 else None
 
     def index(self, spacy_doc):
-    
-        self.display(spacy_doc) if self.debug and self.verbose_level > 4 else None
 
         for i, sentence in enumerate(spacy_doc.sents):
             action_parser = ActionParser()
+            action_parser.set_verbosity(self.verbose_level - 1 )
             action_list = action_parser.get_action_list(sentence)
             for action in action_list:
-                doer = ActionDoerParser().get_action_doer(action)
-                receiver = ActionReceiverParser().get_action_receiver(action)
-                time = ActionTemporalParser().get_action_time(action)
+                action_doer_parser = ActionDoerParser()
+                action_doer_parser.set_verbosity(self.verbose_level - 1)
+                doer = action_doer_parser.get_action_doer(action)
+
+                action_receiver_parser = ActionReceiverParser()
+                action_receiver_parser.set_verbosity(self.verbose_level - 1)
+                receiver = action_receiver_parser.get_action_receiver(action)
+                
+                action_temporal_parser = ActionTemporalParser()
+                action_temporal_parser.set_verbosity(self.verbose_level - 1)
+                time = action_temporal_parser.get_action_time(action)
                 
 
-                if self.debug and self.verbose_level > 3:
-                    print("Action:", action.to_dict())
-                    print("Doers:", doer.to_dict() if doer else None)
-                    print("Receivers:", receiver.to_dict() if receiver else None)
-                    print("Time:", time.to_dict() if time else None)
+                if self.verbose_level > 0:
+                    logging.info(json.dumps({"event": "Index", "entity" : "action" , "data": action.to_dict()}))
+                    logging.info(json.dumps({"event": "Index", "entity" : "doer" , "data": doer.to_dict() if doer else None}))
+                    logging.info(json.dumps({"event": "Index", "entity" : "receiver" , "data": receiver.to_dict() if receiver else None}))
+                    logging.info(json.dumps({"event": "Index", "entity" : "time" , "data": time.to_dict() if time else None}))
 
 
                 db.insert({
@@ -61,11 +78,10 @@ class MittiPlugin:
 
     def who_action(self, action):
         
-        print("Searching for doer of action with spacy_token_id:", action.i, " and text:", action.text) if self.debug and self.verbose_level > 0 else None
-        
+        logging.info(json.dumps({"event": "Searching", "search" : "doer" ,  "action_spacy_token_id": action.i, "action": action.text})) if self.verbose_level > 0 else None
         matches = db.search(where('action').spacy_token_id == action.i)
         
-        print("Matches found:", matches) if self.debug and self.verbose_level > 2 else None
+        logging.info(json.dumps({"event": "Match", "search" : "doer" , "action_spacy_token_id": action.i, "action": action.text, "matches": matches})) if self.verbose_level > 0 else None
         
         for match in matches:
             doer = match['doer']
@@ -84,11 +100,11 @@ class MittiPlugin:
     
     
     def whom_doer_action(self, action, doer):
-        print("Searching for receiver of action with spacy_token_id:", action.i, " and text:", action.text, " for doer with spacy_token_id:", doer.i) if self.debug and self.verbose_level > 0 else None
+        logging.info(json.dumps({"event": "Searching", "search" : "receiver" , "action_spacy_token_id": action.i, "action_text": action.text, "doer_spacy_token_id": doer.i, "doer_text" : doer.text})) if self.verbose_level > 0 else None
         
         matches = db.search((where('doer').spacy_token_id == doer.i) & (where('action').spacy_token_id == action.i))
         
-        print("Matches found:", matches) if self.debug and self.verbose_level > 2 else None
+        logging.info(json.dumps({"event": "Match", "search" : "receiver" , "action_spacy_token_id": action.i, "action_text": action.text, "doer_spacy_token_id": doer.i, "doer_text" : doer.text, "matches": matches})) if self.verbose_level > 0 else None
 
         for match in matches:
             receiver = match['receiver']
@@ -98,19 +114,14 @@ class MittiPlugin:
         return None
 
     def when_action(self, action, doer):
-        print("Searching for time of action with spacy_token_id:", action.i, " and text:", action.text, " for doer with spacy_token_id:", doer.i , " and text:", doer.text) if self.debug and self.verbose_level > 0 else None
+        logging.info(json.dumps({"event": "Searching", "search" : "time" , "action_spacy_token_id": action.i, "action_text": action.text, "doer_spacy_token_id": doer.i , "doer_text": doer.text})) if self.verbose_level > 0 else None
         
         matches = db.search((where('doer').spacy_token_id == doer.i) & (where('action').spacy_token_id == action.i))
         
-        print("Matches found:", matches) if self.debug and self.verbose_level > 2 else None
+        logging.info(json.dumps({"event": "Match", "search" : "time" , "action_spacy_token_id": action.i, "action_text": action.text, "doer_spacy_token_id": doer.i , "doer_text": doer.text, "matches": matches})) if self.verbose_level > 0 else None
 
         for match in matches:
-            time = match['time']["action_time"]
+            time = match['time']["action_time"] if 'time' in match and match['time'] else None
             return time
 
         return None
-
-    
-
-    def display(self, spacy_doc):
-        displacy.serve(spacy_doc, style="dep")

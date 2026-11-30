@@ -1,9 +1,23 @@
 from plugins.mitti.parsers.ActionParser import ActionParser
 from plugins.mitti.beans.Action import Action
 from plugins.mitti.beans.ActionReceiver import ActionReceiver
+import logging, json
+
+logging.basicConfig(
+    filename="app.log",
+    level=logging.INFO,
+    force=True,
+    format="%(message)s",
+    encoding="utf-8",
+)
 
 # VR-1212
 class ActionReceiverParser():
+
+    def set_verbosity(self, level = 0):
+        self.verbose_level = level 
+        logging.info(json.dumps({"event": f"Verbosity set to level {self.verbose_level}"})) if self.verbose_level > 0 else None
+
 
     def get_action_receiver(self, token_action : Action):
         
@@ -12,6 +26,7 @@ class ActionReceiverParser():
             ## Now check if this action has any direct object which is non living
             if (token.dep_.casefold() == "dobj"):
                 action_receiver = ActionReceiver()
+                logging.info(json.dumps({"event": f"Extract", "token": f"{token.text}", "type" : "action_receiver"})) if self.verbose_level > 0 else None
                 action_receiver.set_spacy_token(token)
                 return action_receiver
 
@@ -20,6 +35,7 @@ class ActionReceiverParser():
                 return self._parse_prep(token)
 
 
+        logging.warning(json.dumps({"event": f"Extract", "type" : "action_receiver", "_message": "No action receiver found"})) if self.verbose_level > 0 else None
         return None
 
 
@@ -33,9 +49,11 @@ class ActionReceiverParser():
             prep_obj_list = [child for child in token.children if child.dep_.casefold() == "pobj"]
             if list(prep_obj_list):
                 action_receiver = ActionReceiver()
+                logging.info(json.dumps({"event": f"Extract", "token": f"{prep_obj_list[0].text}", "type" : "action_receiver"})) if self.verbose_level > 0 else None
                 action_receiver.set_spacy_token(prep_obj_list[0])
                 return action_receiver
 
+        logging.warning(json.dumps({"event": f"Extract", "type" : "action_receiver", "_message": "No action receiver found"})) if self.verbose_level > 0 else None
         return None
 
 

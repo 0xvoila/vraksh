@@ -11,12 +11,14 @@ from spacy import displacy
 
 from tinydb import TinyDB, where
 db = TinyDB('mitti_plugin_db.json')
+db.truncate()
 
 class MittiPlugin:
 
     # Initialize the Mitti entity parser with a document
     def __init__(self):
         self.debug = False
+        self.type = "processor"
 
     def set_debug(self, debug, level = 1):
         self.debug = debug
@@ -30,33 +32,39 @@ class MittiPlugin:
             action_parser = ActionParser()
             action_list = action_parser.get_action_list(sentence)
             for action in action_list:
-                doer_list = ActionDoerParser().get_action_doer(action)
-                receiver_list = ActionReceiverParser().get_action_receiver(action)
+                doer = ActionDoerParser().get_action_doer(action)
+                receiver = ActionReceiverParser().get_action_receiver(action)
                 
 
-                if self.debug:
+                if self.debug and self.verbose_level > 3:
                     print("Action:", action.to_dict())
-                    print("Doers:", [doer.to_dict() if doer else None for doer in doer_list])
-                    print("Receivers:", [receiver.to_dict() if receiver else None for receiver in receiver_list])
+                    print("Doers:", doer.to_dict() if doer else None)
+                    print("Receivers:", receiver.to_dict() if receiver else None)
 
 
                 db.insert({
                     'sentence_index': i,
                     'action': action.to_dict() if action else None,
-                    'doers': [doer.to_dict() if doer else None for doer in doer_list],
-                    'receivers': [receiver.to_dict() if receiver else None for receiver in receiver_list]
+                    'doer': doer.to_dict() if doer else None,
+                    'receiver': receiver.to_dict() if receiver else None
                 })
 
     
 
     def who_action(self, action):
         
-        print("Searching for action with spacy_token_id:", action.i) if self.debug and self.verbose_level > 0 else None
+        print("Searching for doer of action with spacy_token_id:", action.i, " and text:", action.text) if self.debug and self.verbose_level > 0 else None
         
         matches = db.search(where('action').spacy_token_id == action.i)
         
-        print("Matches found:", matches) if self.debug and self.verbose_level > 0 else None
-        return matches[0]['doers'][0]['spacy_token_id'] if matches else None
+        print("Matches found:", matches) if self.debug and self.verbose_level > 2 else None
+        
+        for match in matches:
+            doer = match['doer']
+            if doer and 'spacy_token_id' in doer:
+                return doer['spacy_token_id']
+
+        return None
 
         # templates_dir = Path(__file__).resolve().parent / "templates"
         # env = Environment(
@@ -67,8 +75,19 @@ class MittiPlugin:
         # return template.render(action=action)
     
     
-    def who_actor(self, actor):
-        pass
+    def whom_doer_action(self, action, doer):
+        print("Searching for receiver of action with spacy_token_id:", action.i, " and text:", action.text, " for doer with spacy_token_id:", doer.i) if self.debug and self.verbose_level > 0 else None
+        
+        matches = db.search((where('doer').spacy_token_id == doer.i) & (where('action').spacy_token_id == action.i))
+        
+        print("Matches found:", matches) if self.debug and self.verbose_level > 2 else None
+
+        for match in matches:
+            receiver = match['receiver']
+            if receiver and 'spacy_token_id' in receiver:
+                return receiver['spacy_token_id']
+
+        return None
 
     def when_action(self, action):
         pass

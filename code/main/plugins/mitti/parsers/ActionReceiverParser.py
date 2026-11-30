@@ -6,23 +6,21 @@ from plugins.mitti.beans.ActionReceiver import ActionReceiver
 class ActionReceiverParser():
 
     def get_action_receiver(self, token_action : Action):
-    
-        result = []
-    
+        
         for token in token_action.get_spacy_token().children:
 
             ## Now check if this action has any direct object which is non living
             if (token.dep_.casefold() == "dobj"):
                 action_receiver = ActionReceiver()
                 action_receiver.set_spacy_token(token)
-                result.append(action_receiver)
+                return action_receiver
 
             ## We have to handle the cases when object is not direct object and living object
             if (token.dep_.casefold() == "prep"):
-                result.extend(self._parse_prep(token))
+                return self._parse_prep(token)
 
 
-        return result
+        return None
 
 
     # In this method we will evaluate if object could be the prep object
@@ -36,9 +34,9 @@ class ActionReceiverParser():
             if list(prep_obj_list):
                 action_receiver = ActionReceiver()
                 action_receiver.set_spacy_token(prep_obj_list[0])
-                result.append(action_receiver)
+                return action_receiver
 
-        return result
+        return None
 
 
 ### Testing 

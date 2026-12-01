@@ -22,21 +22,24 @@ class SummaryPlugin():
         
 
     def simple_summary(self, document):
+        document = self.entry.spacy_doc(document)
         self.mitti.index(document)
         template_path = self.TEMPLATE_DIR / "simple_summary_template.jinja2"
         with open(template_path) as f:
             template = Template(f.read())
 
-        actions = [self.entry.get_token_by_id(document, action) for action in self.mitti.get_all_actions()]
+        actions = [self.entry.get_token_by_id(document, action["spacy_token_id"]) for action in self.mitti.get_all_actions()]
 
         ## aggregate actions by doer
         actions_by_doer = {}
         for action in actions:
             doer_spacy_token_id = self.mitti.who_action(action)
-            doer_spacy_token = self.entry.get_token_by_id(document, doer_spacy_token_id)
-            if doer_spacy_token.text not in actions_by_doer:
-                actions_by_doer[doer_spacy_token.text] = []
-            actions_by_doer[doer_spacy_token.text].append(action.text)
+
+            if doer_spacy_token_id:
+                doer_spacy_token = self.entry.get_token_by_id(document, doer_spacy_token_id)
+                if doer_spacy_token.text not in actions_by_doer:
+                    actions_by_doer[doer_spacy_token.text] = []
+                actions_by_doer[doer_spacy_token.text].append(action.text)
 
 
         ## Find most active doer

@@ -28,7 +28,7 @@ class ActionDoerParser():
 
     def get_action_doer(self, token_verb: Action):
 
-        for token in token_verb.get_spacy_token().children:
+        for token in token_verb.children:
 
             if token.dep_.casefold() == "nsubj".casefold():
                 action_doer = ActionDoer()
@@ -41,7 +41,7 @@ class ActionDoerParser():
 
     def get_action_doer_by_text(self, token_verb: Action, token_text: str):
         
-        for token in token_verb.get_spacy_token().children:
+        for token in token_verb.children:
 
             if token.dep_.casefold() == "nsubj".casefold() and token.text.casefold() == token_text.casefold():
                 action_doer = ActionDoer()

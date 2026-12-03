@@ -13,6 +13,8 @@ from spacy import displacy
 import logging
 import json 
 import networkx as nx
+import uuid
+
 
 from tinydb import TinyDB, where
 db = TinyDB('mitti_plugin_db.json')
@@ -46,13 +48,14 @@ class MittiPlugin:
         logging.info(json.dumps({"event": "Database truncated."})) if self.verbose_level > 0 else None
 
 
-    def make_verb_graph(self, sentence_verb_graph, sentence, parentToken):
+    def parse_verb_hierarchy(self, sentence_graph, sentence, parentNodeString, parentToken):
 
         # Check if verb graph is empty
         if parentToken is None:
             for token in sentence:
                 if token.dep_ == "ROOT":
-                    sentence_verb_graph.add_node(token.text, spacy_token=token)
+                    parentNodeString = f"{token.text}_{uuid.uuid4()}"
+                    sentence_graph.add_node(parentNodeString, spacy_token=token, verb=token.text)
                     parentToken = token
                     break
 
@@ -61,13 +64,14 @@ class MittiPlugin:
 
 
         for child in advcl_list:
-            sentence_verb_graph.add_node(child.text, spacy_token=child)
-            sentence_verb_graph.add_edge(parentToken.text, child.text)
-            self.make_verb_graph(sentence_verb_graph, child.subtree, child)
+            childNodeString = f"{child.text}_{uuid.uuid4()}"
+            sentence_graph.add_node(childNodeString, spacy_token=child, verb=child.text)
+            sentence_graph.add_edge(parentNodeString, childNodeString)
+            self.parse_verb_hierarchy(sentence_graph, child.subtree, childNodeString, child)
 
 
-    def make_clause_graph(self, sentence_verb_graph):
-        for verb, data in sentence_verb_graph.nodes(data=True):
+    def extract_clause_from_sentences(self, sentence_graph):
+        for uuid, data in sentence_graph.nodes(data=True):
             spacy_token = data["spacy_token"]
             
             # Get all advcl child tokens
@@ -76,37 +80,56 @@ class MittiPlugin:
             # Exclude advcl tokens and their subtrees
             clause = " ".join(token.text for token in spacy_token.subtree 
                              if token not in advcl_children and token.head not in advcl_children)
-            sentence_verb_graph.nodes[verb]["clause"] = clause
+            sentence_graph.nodes[uuid]["clause"] = clause
 
-    
-    def print_ascii_graph(self, graph):
-        """Print graph in ASCII format"""
-        print("=== GRAPH STRUCTURE ===")
-        print(f"Nodes: {list(graph.nodes())}")
-        print(f"Edges: {list(graph.edges())}")
-        print(f"Number of nodes: {graph.number_of_nodes()}")
-        print(f"Number of edges: {graph.number_of_edges()}")
+
+    def extract_info_from_clauses(self, sentence_graph):
+
+        for uuid, data in sentence_graph.nodes(data=True):
+            spacy_token = data["spacy_token"]
+            action_doer_parser = ActionDoerParser()
+            action_doer_parser.set_verbosity(self.verbose_level - 1)
+            doer = action_doer_parser.get_action_doer(spacy_token)
+            sentence_graph.nodes[uuid]["doer"] = doer
+
+            action_receiver_parser = ActionReceiverParser()
+            action_receiver_parser.set_verbosity(self.verbose_level - 1)
+            receiver = action_receiver_parser.get_action_receiver(spacy_token)
+            sentence_graph.nodes[uuid]["receiver"] = receiver
+
+            action_temporal_parser = ActionTemporalParser()
+            action_temporal_parser.set_verbosity(self.verbose_level - 1)
+            temporal = action_temporal_parser.get_action_time(spacy_token)
+            sentence_graph.nodes[uuid]["temporal"] = temporal
+
         
-        print("\n=== ADJACENCY ===")
-        for node, data in graph.nodes(data=True):
-            successors = list(graph.successors(node))
-            predecessors = list(graph.predecessors(node))
-            print(f"{node}:")
-            print(f"data is {data}")
-            print(f"  → {successors}")
-            print(f"  ← {predecessors}")
+        
 
-    
+
     def index(self, spacy_doc):
 
+        parsed_converstation_list = []
         for i, sentence in enumerate(spacy_doc.sents):
 
-            sentence_verb_graph = nx.DiGraph()
-            self.make_verb_graph(sentence_verb_graph, sentence, None)
+            sentence_graph = nx.DiGraph()
+            self.parse_verb_hierarchy(sentence_graph, sentence, None, None)
+            self.extract_clause_from_sentences(sentence_graph)
+            self.extract_info_from_clauses(sentence_graph)
+            parsed_converstation_list.append(sentence_graph)
 
-            self.make_clause_graph(sentence_verb_graph)
-            print(sentence_verb_graph.nodes())
-            self.print_ascii_graph(sentence_verb_graph)
+            ## Now print all graphs 
+
+            for graph in parsed_converstation_list:
+                self.print_ascii_graph(graph)
+                    
+
+
+            ## Now for each clause, identify
+            ## 1. Doer
+            ## 2. Time 
+            ## 3. action 
+            ## 4. Receiver 
+            ## 5. Location
 
 
             # ## First identify the main verb of this sentence 
@@ -203,4 +226,28 @@ class MittiPlugin:
             if 'action' in match and match['action']:
                 actions.append(match['action'])
         return actions
+
         
+    def print_ascii_graph(self, graph):
+        """Print graph in ASCII format"""
+        print("=== GRAPH STRUCTURE ===")
+        print(f"Nodes: {list(graph.nodes())}")
+        print(f"Edges: {list(graph.edges())}")
+        print(f"Number of nodes: {graph.number_of_nodes()}")
+        print(f"Number of edges: {graph.number_of_edges()}")
+        
+        print("\n=== ADJACENCY ===")
+        for node, data in graph.nodes(data=True):
+            successors = list(graph.successors(node))
+            predecessors = list(graph.predecessors(node))
+            print(f"{node}:")
+
+            for key, value in data.items():
+
+                if key in ["doer", "receiver", "temporal"]:
+                    print(f"  {key}: {value.to_dict() if value else None}")
+                else:
+                    print(f"  {key}: {value}")
+            
+            print(f"  → {successors}")
+            print(f"  ← {predecessors}")

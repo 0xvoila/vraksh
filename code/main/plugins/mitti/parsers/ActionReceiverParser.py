@@ -26,7 +26,7 @@ class ActionReceiverParser():
 
     def get_action_receiver(self, token_action : Action):
         
-        for token in token_action.get_spacy_token().children:
+        for token in token_action.children:
 
             ## Now check if this action has any direct object which is non living
             if (token.dep_.casefold() == "dobj"):

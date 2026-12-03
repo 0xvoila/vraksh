@@ -32,7 +32,7 @@ class ActionTemporalParser():
         self.result = ""
 
         ## Parse the verb's children to extract day and time information
-        for child in token_verb.get_spacy_token().children:
+        for child in token_verb.children:
 
             if child.dep_.casefold() == "npadvmod":
                 logging.info(json.dumps({"event": f"Extract", "token": f"{child.text}", "type" : "action_time"})) if self.verbose_level > 0 else None

@@ -51,14 +51,17 @@
     1.  clipped complement
     2.  When object is a clause with its own subject and verb
     3.  If you remove ccomp component then sentence become incomplete
-    4. Examples
+    4.  Verb in the main clause is weak like says, knows, think, believe
+    5. Examples
        1. The programmer says (main verb) that (he is written the script) (ccomp)
  13. xcomp (object rel)
      1.  open complement
          1.  When object is a clause with its verb and hire subject from main verb itself
          2.  If you remove ccomp component then sentence become incomplete
-         3. Examples
-            1. Amit drinks water to run faster
+         3.  Verb in the main clause if weak and usually control verbs like try, like, start, want
+         4. Examples
+            1. Amit drinks water to run faster - It is advcl because "run faster" is modifying main verb drinks
+            2. "Amit try to jump higher" is xcomp .. try is weak verb and jump higher hires subject Amit 
 13. cc & conjuc (and , or , )
     1.  Cordinating Conjuction and Conjuction
     2.  Examples
@@ -74,6 +77,62 @@
 15. dative
    1. indirect object
    2. indirect object always bear the result of the main verb
+
+## More clear differences between xcom, ccom, advcl 
+
+I'll help you understand the spaCy clause relationships and whether "Amit drinks to run faster" is an xcomp. Let me first check your attached files to see what you're working on.
+
+Read 
+Completed with input: {
+  "path": "/Users/aaggarwal/Library/Application Support/Code/agentSessionData/9996adc3-dc4d-4556-9c46-4466b3d551c7/attachments/03b347c9-0abc-4b80-820b-c0a78eb99598"
+}
+
+Read 
+Completed with input: {
+  "path": "/Users/aaggarwal/Library/Application Support/Code/agentSessionData/9996adc3-dc4d-4556-9c46-4466b3d551c7/attachments/2e6f95e3-b140-4e63-9569-77d11eabf322"
+}
+
+Let me view the actual content of these files:
+
+Ran terminal command: cat "/Users/aaggarwal/Library/Application Support/Code/agentSessionData/9996adc3-dc4d-4556-9c46-4466b3d551c7/attachments/03b347c9-0abc-4b80-820b-c0a78eb99598/file_vraksh.ipynb"
+
+Ran terminal command: cat "/Users/aaggarwal/Library/Application Support/Code/agentSessionData/9996adc3-dc4d-4556-9c46-4466b3d551c7/attachments/2e6f95e3-b140-4e63-9569-77d11eabf322/file_vraksh.ipynb output.json"
+
+Perfect! Now I can see your analysis. Looking at spaCy's output for "Amit drinks to run faster", the dependency is **`advcl`** (adverbial clause), **not** `xcomp`.
+
+Here's the distinction:
+
+## spaCy Clause Relations (xcomp, ccomp, advcl, etc.)
+
+**`xcomp` (open clausal complement)**
+- Used when a subject is "inherited" from the main clause
+- Example: "He wants **to leave**" - "He" is the implicit subject of "leave"
+- Typically with control verbs: want, need, like, try, start, etc.
+- **No explicit subject** in the subordinate clause
+
+**`ccomp` (clausal complement)**
+- When the subordinate clause has its **own explicit subject**
+- Example: "He said **that she leaves**" - "she" is the subject of "leaves"
+- Used with verbs like say, think, know, believe
+
+**`advcl` (adverbial clause)**
+- When the subordinate clause modifies the main verb as an adverbial
+- Example: "Amit drinks **to run faster**" - this is WHY he drinks (purpose clause)
+- Answers "why", "when", "where", "if", "as", "because", etc.
+
+## Your Specific Example
+
+In **"Amit drinks to run faster"**:
+- Main clause: "Amit drinks" (nsubj: Amit, root: drinks)
+- Subordinate clause: "run faster" 
+- Relationship: **`advcl`** (purpose clause explaining WHY he drinks)
+- "Amit" is implicitly the subject of "run" but it's a **purpose clause**, not a control structure
+
+This is a good case study! Even though "Amit" is inherited as the subject of "run", spaCy labels it as `advcl` rather than `xcomp` because the grammatical relationship is about purpose/reason (adverbial modifying the main verb), not control.
+
+**Key takeaway for your vraksh project**: When analyzing clause structures, check not just subject inheritance, but also the semantic relationship (purpose, condition, reason, etc.) to correctly classify clause types.
+
+
 
 ## Design of Canvas 
 

@@ -3,6 +3,15 @@ import pytest
 from plugins.entry.DocumentToSpacyPlugin import DocumentToSpacyPlugin
 from plugins.mitti.MittiPlugin import MittiPlugin
 
+
+def test_clause_parsing():
+    mitti = MittiPlugin()
+    mitti.set_verbosity(0)
+    entry = DocumentToSpacyPlugin()
+    doc = entry.spacy_doc("Ram eats an apple because he is hungry")
+    mitti.index(doc)
+
+
 def test_who_run_action():
 
     mitti = MittiPlugin()

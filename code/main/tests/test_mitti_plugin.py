@@ -8,7 +8,7 @@ def test_clause_parsing():
     mitti = MittiPlugin()
     mitti.set_verbosity(0)
     entry = DocumentToSpacyPlugin()
-    doc = entry.spacy_doc("Ram eats an apple because he is hungry")
+    doc = entry.spacy_doc("Ram eats fruits when he is hungry. He also tries to jump higher on the ground")
     mitti.index(doc)
 
 

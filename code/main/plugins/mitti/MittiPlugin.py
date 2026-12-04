@@ -37,6 +37,7 @@ class MittiPlugin:
     def __init__(self):
         self.verbose_level = 0
         self.type = "processor"
+        self.data = []
 
 
     def set_verbosity(self, level = 0):
@@ -48,132 +49,185 @@ class MittiPlugin:
         logging.info(json.dumps({"event": "Database truncated."})) if self.verbose_level > 0 else None
 
 
-    def parse_verb_hierarchy(self, sentence_graph, sentence, parentNodeString, parentToken):
+    def get_verbs_from_sentence(self,sentence):
 
-        # Check if verb graph is empty
-        if parentToken is None:
-            for token in sentence:
-                if token.dep_ == "ROOT":
-                    parentNodeString = f"{token.text}_{uuid.uuid4()}"
-                    sentence_graph.add_node(parentNodeString, spacy_token=token, verb=token.text)
-                    parentToken = token
-                    break
+        return [token for token in sentence if token.pos_ == "VERB" or token.pos_ == "AUX"]
 
-        ### Now check if there if there is any advcl available
-        advcl_list = [child for child in parentToken.children if child.dep_ == "advcl"]
+    def extract_clause_from_verbs(self, verb):
+        data = []
+        data.append({
+                        "unit_id" : verb.i,
+                        "clause_type" : "",
+                        "clause_str": " ".join(token.text for token in verb.subtree),
+                        "verb": verb.text,
+                        "spacy_token": verb,
+                        "spacy_token_id" : verb.i,
+                        "spacy_clause_type" :  "",
+                        "main_unit_id" : None
+                    })
+        
+        return data
 
+    def extract_advcl_clause_from_verbs(self, verb_list):
 
-        for child in advcl_list:
-            childNodeString = f"{child.text}_{uuid.uuid4()}"
-            sentence_graph.add_node(childNodeString, spacy_token=child, verb=child.text)
-            sentence_graph.add_edge(parentNodeString, childNodeString)
-            self.parse_verb_hierarchy(sentence_graph, child.subtree, childNodeString, child)
-
-
-    def extract_clause_from_sentences(self, sentence_graph):
-        for uuid, data in sentence_graph.nodes(data=True):
-            spacy_token = data["spacy_token"]
+        data = []
+        for verb in verb_list:
             
-            # Get all advcl child tokens
-            advcl_children = [child for child in spacy_token.children if child.dep_ == "advcl"]
+            advcl_child_list = [child for child in verb.children if child.dep_ == "advcl"]
+            if advcl_child_list:
+                advcl_child = advcl_child_list[0]
+                clause = " ".join(token.text for token in verb.subtree
+                                  if token not in advcl_child.subtree)
+            else:
+                clause = " ".join(token.text for token in verb.subtree)
+
+
+            ## below type should be reason if clause contains because, trigger if clause contains "if" or "when"
+            clause_lower = clause.lower()
+            if "because" in clause_lower:
+                clause_type = "reason"
+            elif "if" in clause_lower or "when" in clause_lower or "whenever" in clause_lower or "when ever" in clause_lower:
+                clause_type = "trigger"
+            else:
+                clause_type = ""
+
+            data.append({
+                "unit_id" : verb.i,
+                "clause_type" : clause_type,
+                "clause_str": clause,
+                "verb": verb.text,
+                "spacy_token": verb,
+                "spacy_token_id" : verb.i,
+                "spacy_clause_type" :  "advcl",
+                "main_unit_id" : verb.head.i if verb.dep_ == "advcl" else None,
+            })
+
+        return data
+
+    ## extract xcomp clause from verbs
+    def extract_xcomp_clause_from_verbs(self, verb_list):
+
+        data = []
+        for verb in verb_list:
+
+            xcomp_child_list = [child for child in verb.children if child.dep_ == "xcomp"]
+            if xcomp_child_list:
+                xcomp_child = xcomp_child_list[0]
+                clause = " ".join(token.text for token in verb.subtree
+                              if token not in xcomp_child.subtree)
+            else:
+                clause = " ".join(token.text for token in verb.subtree)
             
-            # Exclude advcl tokens and their subtrees
-            clause = " ".join(token.text for token in spacy_token.subtree 
-                             if token not in advcl_children and token.head not in advcl_children)
-            sentence_graph.nodes[uuid]["clause"] = clause
 
 
-    def extract_info_from_clauses(self, sentence_graph):
+            data.append({
+                "unit_id" : verb.i,
+                "clause_type" : "",
+                "clause_str": clause,
+                "verb": verb.text,
+                "spacy_token": verb,
+                "spacy_token_id" : verb.i,
+                "spacy_clause_type" :  "xcomp",
+                "main_unit_id" : verb.head.i if verb.dep_ == "xcomp" else None,
+            })
 
-        for uuid, data in sentence_graph.nodes(data=True):
-            spacy_token = data["spacy_token"]
+        return data
+
+    ## extract ccomp clause from verbs
+    def extract_ccomp_clause_from_verbs(self, verb_list):
+
+        data = []
+        for verb in verb_list:
+
+            ccomp_child_list = [child for child in verb.children if child.dep_ == "ccomp"]
+            if ccomp_child_list:
+                ccomp_child = ccomp_child_list[0]
+                clause = " ".join(token.text for token in verb.subtree
+                                  if token not in ccomp_child.subtree)
+            else:
+                clause = " ".join(token.text for token in verb.subtree)
+
+            data.append({
+                "unit_id" : verb.i,
+                "clause_type" : "",
+                "clause_str": clause,
+                "verb": verb.text,
+                "spacy_token": verb,
+                "spacy_token_id" : verb.i,
+                "spacy_clause_type" :  "ccomp",
+                "main_unit_id" : verb.head.i if verb.dep_ == "ccomp" else None,
+            })
+
+        return data
+
+    def extract_entity_from_clauses(self, data):
+
+        for item in data:
+            spacy_token = item["spacy_token"]
             action_doer_parser = ActionDoerParser()
             action_doer_parser.set_verbosity(self.verbose_level - 1)
             doer = action_doer_parser.get_action_doer(spacy_token)
-            sentence_graph.nodes[uuid]["doer"] = doer
 
             action_receiver_parser = ActionReceiverParser()
             action_receiver_parser.set_verbosity(self.verbose_level - 1)
             receiver = action_receiver_parser.get_action_receiver(spacy_token)
-            sentence_graph.nodes[uuid]["receiver"] = receiver
 
             action_temporal_parser = ActionTemporalParser()
             action_temporal_parser.set_verbosity(self.verbose_level - 1)
             temporal = action_temporal_parser.get_action_time(spacy_token)
-            sentence_graph.nodes[uuid]["temporal"] = temporal
+            
+            item["doer"] = doer.to_dict() if doer else None
+            item["receiver"] = receiver.to_dict() if receiver else None
+            item["temporal"] = temporal.to_dict() if temporal else None
+
+        return data
 
         
-        
-
-
     def index(self, spacy_doc):
 
-        parsed_converstation_list = []
         for i, sentence in enumerate(spacy_doc.sents):
+            verb_list = self.get_verbs_from_sentence(sentence)
 
-            sentence_graph = nx.DiGraph()
-            self.parse_verb_hierarchy(sentence_graph, sentence, None, None)
-            self.extract_clause_from_sentences(sentence_graph)
-            self.extract_info_from_clauses(sentence_graph)
-            parsed_converstation_list.append(sentence_graph)
+            ## Now check which is main verb out of the above and check whether it has any advcl children
+            main_verb = next((verb for verb in verb_list if verb.dep_ == "ROOT"), None)
 
-            ## Now print all graphs 
+            ## Now check if main verb has any child with advcl or xcomp or ccomp child then call relevant method
+            if main_verb is not None:
 
-            for graph in parsed_converstation_list:
-                self.print_ascii_graph(graph)
-                    
+                which_sentence = None
+                # If any child of main verb has advcl dep_ 
+                for child in main_verb.children:
+                    if child.dep_ == "advcl":
+                        which_sentence = "advcl"
 
+                    if child.dep_ == "xcomp":
+                        which_sentence = "xcomp"
 
-            ## Now for each clause, identify
-            ## 1. Doer
-            ## 2. Time 
-            ## 3. action 
-            ## 4. Receiver 
-            ## 5. Location
-
-
-            # ## First identify the main verb of this sentence 
-            # action_parser = ActionParser()
-            # main_clause_verb = action_parser.get_main(sentence).get_spacy_token
-
-            # ## Now check if this main_verb has any advcl clauses
-            # sub_clause_verb_list = [child for child in main_clause_verb.children if child.dep_ == "advcl"]
-            # sub_clause_verb = None
-            # if sub_clause_verb_list:
-            #     sub_clause_verb = sub_clause_verb_list[0]
-
-            
-            # action_parser = ActionParser()
-            # action_parser.set_verbosity(self.verbose_level - 1 )
-            # action_list = action_parser.get_action_list(sentence)
-            # for action in action_list:
-            #     action_doer_parser = ActionDoerParser()
-            #     action_doer_parser.set_verbosity(self.verbose_level - 1)
-            #     doer = action_doer_parser.get_action_doer(action)
-
-            #     action_receiver_parser = ActionReceiverParser()
-            #     action_receiver_parser.set_verbosity(self.verbose_level - 1)
-            #     receiver = action_receiver_parser.get_action_receiver(action)
-                
-            #     action_temporal_parser = ActionTemporalParser()
-            #     action_temporal_parser.set_verbosity(self.verbose_level - 1)
-            #     time = action_temporal_parser.get_action_time(action)
-                
-
-            #     if self.verbose_level > 0:
-            #         logging.info(json.dumps({"event": "Index", "entity" : "action" , "data": action.to_dict()}))
-            #         logging.info(json.dumps({"event": "Index", "entity" : "doer" , "data": doer.to_dict() if doer else None}))
-            #         logging.info(json.dumps({"event": "Index", "entity" : "receiver" , "data": receiver.to_dict() if receiver else None}))
-            #         logging.info(json.dumps({"event": "Index", "entity" : "time" , "data": time.to_dict() if time else None}))
+                    if child.dep_ == "ccomp":
+                        which_sentence = "ccomp"
 
 
-            #     db.insert({
-            #         'sentence_index': i,
-            #         'action': action.to_dict() if action else None,
-            #         'doer': doer.to_dict() if doer else None,
-            #         'receiver': receiver.to_dict() if receiver else None,
-            #         'time': time.to_dict() if time else None
-            #     })
+                if which_sentence == "advcl":
+                    data_with_clauses = self.extract_advcl_clause_from_verbs(verb_list)
+                    data_with_unit_entities = self.extract_entity_from_clauses(data_with_clauses)
+                    self.data.append(data_with_unit_entities)
+                elif which_sentence == "xcomp":
+                    data_with_clauses = self.extract_xcomp_clause_from_verbs(verb_list)
+                    data_with_unit_entities = self.extract_entity_from_clauses(data_with_clauses)
+                    self.data.append(data_with_unit_entities)
+                elif which_sentence == "ccomp":
+                    data_with_clauses = self.extract_ccomp_clause_from_verbs(verb_list)
+                    data_with_unit_entities = self.extract_entity_from_clauses(data_with_clauses)
+                    self.data.append(data_with_unit_entities)
+
+                else:
+                    data_with_clauses = self.extract_clause_from_verbs(main_verb)
+                    data_with_unit_entities = self.extract_entity_from_clauses(data_with_clauses)
+                    self.data.append(data_with_unit_entities)
+
+                        
+        print(json.dumps(self.data, default=str))
+
 
     
 

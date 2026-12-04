@@ -56,14 +56,14 @@ class MittiPlugin:
     def extract_clause_from_verbs(self, verb):
         data = []
         data.append({
-                        "unit_id" : verb.i,
+                        "clause_id" : verb.i,
                         "clause_type" : "",
                         "clause_str": " ".join(token.text for token in verb.subtree),
                         "verb": verb.text,
                         "spacy_token": verb,
                         "spacy_token_id" : verb.i,
                         "spacy_clause_type" :  "",
-                        "main_unit_id" : None
+                        "parent_clause_id" : None
                     })
         
         return data
@@ -92,14 +92,14 @@ class MittiPlugin:
                 clause_type = ""
 
             data.append({
-                "unit_id" : verb.i,
+                "clause_id" : verb.i,
                 "clause_type" : clause_type,
                 "clause_str": clause,
                 "verb": verb.text,
                 "spacy_token": verb,
                 "spacy_token_id" : verb.i,
                 "spacy_clause_type" :  "advcl",
-                "main_unit_id" : verb.head.i if verb.dep_ == "advcl" else None,
+                "parent_clause_id" : verb.head.i if verb.dep_ == "advcl" else None,
             })
 
         return data
@@ -121,14 +121,14 @@ class MittiPlugin:
 
 
             data.append({
-                "unit_id" : verb.i,
+                "clause_id" : verb.i,
                 "clause_type" : "",
                 "clause_str": clause,
                 "verb": verb.text,
                 "spacy_token": verb,
                 "spacy_token_id" : verb.i,
                 "spacy_clause_type" :  "xcomp",
-                "main_unit_id" : verb.head.i if verb.dep_ == "xcomp" else None,
+                "parent_clause_id" : verb.head.i if verb.dep_ == "xcomp" else None,
             })
 
         return data
@@ -148,14 +148,14 @@ class MittiPlugin:
                 clause = " ".join(token.text for token in verb.subtree)
 
             data.append({
-                "unit_id" : verb.i,
+                "clause_id" : verb.i,
                 "clause_type" : "",
                 "clause_str": clause,
                 "verb": verb.text,
                 "spacy_token": verb,
                 "spacy_token_id" : verb.i,
                 "spacy_clause_type" :  "ccomp",
-                "main_unit_id" : verb.head.i if verb.dep_ == "ccomp" else None,
+                "parent_clause_id" : verb.head.i if verb.dep_ == "ccomp" else None,
             })
 
         return data
@@ -234,16 +234,37 @@ class MittiPlugin:
     def who_action(self, action):
         
         logging.info(json.dumps({"event": "Searching", "search" : "doer" ,  "action_spacy_token_id": action.i, "action": action.text})) if self.verbose_level > 0 else None
-        matches = db.search(where('action').spacy_token_id == action.i)
-        
-        logging.info(json.dumps({"event": "Match", "search" : "doer" , "action_spacy_token_id": action.i, "action": action.text, "matches": matches})) if self.verbose_level > 0 else None
-        
-        for match in matches:
-            doer = match['doer']
-            if doer and 'spacy_token_id' in doer:
-                return doer['spacy_token_id']
 
-        return None
+        for sentence in self.data:
+            for clause in sentence:
+                if clause["spacy_token_id"] == action.i:
+
+                    ## check if clause is main or subordinate 
+                    if clause["parent_clause_id"] is None:
+                        return clause["doer"]["spacy_token_id"]
+
+                    else:
+
+                        if clause["spacy_clause_type"] == "advcl":
+                            return clause["doer"]["spacy_token_id"]
+
+                        if clause["spacy_clause_type"] == "xcomp":
+                            parent_clause_id = clause["parent_clause_id"]
+
+                            ## find clause in self.data which has parent_clause_id = parent_clause_id
+                            parent_clause = next((c for c in self.data if c["clause_id"] == parent_clause_id), None)
+                            if parent_clause is not None:
+                                return parent_clause["doer"]["spacy_token_id"]
+
+                            return f"Cannot find doer of this action"
+
+                        if clause["spacy_clause_type"] == "ccomp":
+                            return clause["doer"]["spacy_token_id"]
+
+                        
+
+
+        
     
     def whom_doer_action(self, action, doer):
         logging.info(json.dumps({"event": "Searching", "search" : "receiver" , "action_spacy_token_id": action.i, "action_text": action.text, "doer_spacy_token_id": doer.i, "doer_text" : doer.text})) if self.verbose_level > 0 else None
